@@ -29,7 +29,7 @@ Facts at this point:
 - Proxmox node at `192.168.1.3`, web UI `https://192.168.1.3:8006`. The Debian k3s server is one of its VMs.
 - Router: MikroTik, MIPSBE, RouterOS 7, WAN behind CGNAT.
 - k3s host: Debian, hostname `k3s`, `192.168.1.6`, DNS via router `192.168.1.1`, no host firewall active.
-- The router already answers `*.k3s.lan` with `192.168.1.6`.
+- The router answers the app hostnames (`*.lan`, e.g. `home.lan`, `weft.lan`; older `*.k3s.lan` too) with `192.168.1.6`.
 - Laptop: Arch, iwd, `wg-quick`, `resolvconf` present.
 
 Tailscale is not a k3s component:
@@ -98,7 +98,7 @@ Tailscale is not a k3s component:
 
 1. https://login.tailscale.com/admin/machines -> `tailscale-router` -> three-dot menu -> **Edit route settings** -> approve `192.168.1.0/24`.
 2. Same menu -> **Disable key expiry**. Otherwise the router leaves the tailnet after about 180 days and remote access stops.
-3. https://login.tailscale.com/admin/dns -> Nameservers -> Add nameserver -> Custom -> `192.168.1.1` -> enable **Restrict to search domain** -> `k3s.lan`. Leave "Override local DNS" off.
+3. https://login.tailscale.com/admin/dns -> Nameservers -> Add nameserver -> Custom -> `192.168.1.1` -> enable **Restrict to search domain** -> `lan` (covers `*.lan` and `*.k3s.lan`; restricting to `k3s.lan` alone leaves every `*.lan` app unresolvable remotely). Leave "Override local DNS" off.
 
 ## Laptop setup **[You]**
 
@@ -120,8 +120,8 @@ tailscale ping tailscale-router  # direct or relay path
 ping 192.168.1.1
 ping 192.168.1.6
 ssh <user>@192.168.1.6
-getent hosts argocd.k3s.lan      # 192.168.1.6
-curl -I http://argocd.k3s.lan
+getent hosts argocd.lan          # 192.168.1.6
+curl -I http://argocd.lan
 ```
 
 In the laptop browser, open `https://192.168.1.3:8006` and expect the Proxmox login page.
@@ -134,7 +134,7 @@ If `ls /dev/net/tun` in step 3 errors, or `tailscale up` reports a TUN error -> 
 
 - SSH to `192.168.1.6` - the whole Debian host. `kubectl` works through SSH with no extra setup: `ssh <user>@192.168.1.6 sudo k3s kubectl get nodes`. For a local `kubectl` on the laptop, optionally copy `/etc/rancher/k3s/k3s.yaml` and change the server URL from `https://127.0.0.1:6443` to `https://192.168.1.6:6443`. The API server listens on all interfaces (`*:6443`). k3s normally adds the node IP to the API certificate, so TLS should pass; verify with `kubectl get nodes`. If TLS fails, the certificate SANs need fixing.
 - The Proxmox UI at `https://192.168.1.3:8006` - restart or repair any VM, including the k3s VM.
-- Argo CD, Headlamp, Jellyfin, and every other `*.k3s.lan` UI via the split DNS.
+- Argo CD, Headlamp, Jellyfin, and every other `*.lan` UI via the split DNS.
 - Any NodePort or LoadBalancer service on `192.168.1.6`.
 - The router at `192.168.1.1` and any other device in `192.168.1.0/24`.
 
@@ -148,7 +148,7 @@ Optimizations already included:
 
 - Subnet router instead of installing Tailscale on every device.
 - Split tunnel: only `192.168.1.0/24` goes home.
-- Split DNS: only `k3s.lan` queries go to the router.
+- Split DNS: only `lan` queries go to the router.
 - `--accept-dns=false` on the server, so its own DNS stays untouched.
 - Route approval and key expiry handled in the admin console.
 
