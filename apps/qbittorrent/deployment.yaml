@@ -17,6 +17,12 @@ spec:
       labels:
         app: qbittorrent
     spec:
+      # gluetun keeps k8s search domains in its resolv.conf; ndots:1 stops external names
+      # (github etc.) being expanded to *.svc.cluster.local and looped back to 127.0.0.1.
+      dnsConfig:
+        options:
+          - name: ndots
+            value: "1"
       containers:
         - name: gluetun
           image: qmcgaw/gluetun:latest@sha256:8e92dcb57ed64b0e4469c933f00ef1e09ee00867fee150e783a95fa6b53effa4
@@ -51,6 +57,9 @@ spec:
               value: "1.1.1.1:53"
             - name: HEALTH_RESTART_VPN
               value: "on"
+            # Blocklist download at startup loops through gluetun's own DNS and OOMs the container.
+            - name: BLOCK_MALICIOUS
+              value: "off"
           lifecycle:
             postStart:
               exec:
