@@ -46,6 +46,9 @@ spec:
               value: "51820"
             - name: WIREGUARD_ALLOWED_IPS
               value: "0.0.0.0/0,::/0"
+            # PMTUD always fails on this path and falls back to 1320 after several VPN restarts; pin it.
+            - name: WIREGUARD_MTU
+              value: "1320"
             - name: WIREGUARD_IMPLEMENTATION
               value: "userspace"
             # Allow k8s pod/service nets plus Proton DNS so probes and DNS still work inside the tunnel.
