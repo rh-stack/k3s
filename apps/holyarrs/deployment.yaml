@@ -1,0 +1,73 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: holyarrs
+  namespace: media
+  labels:
+    app: holyarrs
+spec:
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: holyarrs
+  template:
+    metadata:
+      labels:
+        app: holyarrs
+    spec:
+      containers:
+        - name: holyarrs
+          image: holyarrs/holyarrs:1.3.6@sha256:e6812da29eede1c95dd8d7ccfbdf6f98f8d9e1f69bf7c9f6285b0be1c1840d71
+          env:
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+            - name: TZ
+              value: "Etc/UTC"
+            - name: HOLYARRS_ALLOWED_HOSTS
+              value: "ha.lan"
+            # Traefik runs in the pod network.
+            - name: HOLYARRS_TRUSTED_PROXIES
+              value: "10.42.0.0/16"
+          ports:
+            - containerPort: 6262
+              name: http
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            # Only the media folder. Downloads live inside it (media/downloads), so imports
+            # are instant moves/hardlinks within one mount. qBittorrent sees media/downloads
+            # as /downloads: map it in HolyArrs (Downloader's path /downloads -> /data/downloads).
+            - name: media
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          # /ping stays 200 during long data updates, so liveness never kills a migration.
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: 6262
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 6262
+            initialDelaySeconds: 5
+            periodSeconds: 10
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: holyarrs-config
+        - name: media
+          hostPath:
+            path: /srv/data/media
+            type: Directory

@@ -58,6 +58,14 @@ data:
             href: http://qb.lan
             icon: qbittorrent
             description: Downloads via NL-FREE#239
+        - HolyArrs:
+            href: http://ha.lan
+            icon: mdi-movie-search
+            description: Find, request and organize media
+        - SABnzbd:
+            href: http://sab.lan
+            icon: sabnzbd
+            description: Usenet downloads
     - Cluster:
         - Headlamp:
             href: http://headlamp.lan

@@ -1,0 +1,91 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sabnzbd
+  namespace: media
+  labels:
+    app: sabnzbd
+spec:
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: sabnzbd
+  template:
+    metadata:
+      labels:
+        app: sabnzbd
+    spec:
+      # No VPN: Usenet traffic is TLS straight to the provider.
+      initContainers:
+        # First boot only: let the UI open via sab.lan and HolyArrs reach it by service
+        # name (SABnzbd answers 403 to unknown host names), and set the download folders.
+        - name: seed-config
+          image: linuxserver/sabnzbd:5.1.3@sha256:cc7abeeafa20dfba0637d30c60bc70b79656e427c60681cb411fd7b211a39435
+          command:
+            - /bin/sh
+            - -c
+            - |
+              [ -f /config/sabnzbd.ini ] && exit 0
+              mkdir -p /data/downloads/usenet/incomplete /data/downloads/usenet/complete
+              cat > /config/sabnzbd.ini <<'INI'
+              [misc]
+              host_whitelist = sab.lan, sabnzbd, sabnzbd.media, sabnzbd.media.svc, sabnzbd.media.svc.cluster.local
+              download_dir = /data/downloads/usenet/incomplete
+              complete_dir = /data/downloads/usenet/complete
+              INI
+              sed -i 's/^ *//' /config/sabnzbd.ini
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: downloads
+              mountPath: /data/downloads
+      containers:
+        - name: sabnzbd
+          image: linuxserver/sabnzbd:5.1.3@sha256:cc7abeeafa20dfba0637d30c60bc70b79656e427c60681cb411fd7b211a39435
+          env:
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+            - name: TZ
+              value: "Etc/UTC"
+          ports:
+            - containerPort: 8080
+              name: http
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            # Same path as in HolyArrs, so no path mapping is needed.
+            - name: downloads
+              mountPath: /data/downloads
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          # TCP: HTTP answers 403 until the host whitelist includes the probe's host.
+          livenessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: sabnzbd-config
+        - name: downloads
+          hostPath:
+            path: /srv/data/media/downloads
+            type: Directory
